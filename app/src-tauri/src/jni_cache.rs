@@ -6,7 +6,7 @@
 //! the app ClassLoader and the MainActivity class, so background threads
 //! can reach MainActivity's static methods through JNI.
 
-use jni::objects::GlobalRef;
+use jni::objects::{GlobalRef, JClass, JObject};
 use std::sync::OnceLock;
 
 static CLASS_LOADER: OnceLock<GlobalRef> = OnceLock::new();
@@ -24,6 +24,11 @@ pub fn set_main_activity_class(main_class: GlobalRef) -> Result<(), GlobalRef> {
     MAIN_ACTIVITY_CLASS.set(main_class)
 }
 
-pub fn get_main_activity_jclass() -> Option<GlobalRef> {
-    MAIN_ACTIVITY_CLASS.get().cloned()
+pub fn get_main_activity_jclass() -> Option<JClass<'static>> {
+    // The GlobalRef lives in a OnceLock for the whole process lifetime, so
+    // handing out a JClass view of its raw pointer as 'static is sound: the
+    // underlying global reference is never deleted.
+    MAIN_ACTIVITY_CLASS
+        .get()
+        .map(|global| JClass::from(unsafe { JObject::from_raw(global.as_raw()) }))
 }
