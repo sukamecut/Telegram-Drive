@@ -80,6 +80,22 @@ def main() -> int:
     else:
         print("manifest: already patched, nothing to do")
 
+    # R8 minification renames/strips the @JvmStatic methods Rust calls via
+    # JNI reflection unless kept. @Keep annotations cover it, and these
+    # explicit rules are belt-and-braces.
+    proguard = GEN_DIR / "app" / "proguard-rules.pro"
+    rules = (
+        "\n# RnnDrive JNI entry points (called from Rust by name)\n"
+        "-keep class com.rnnclip.rnndrive.MainActivity { *; }\n"
+        "-keep class com.rnnclip.rnndrive.UploadForegroundService { *; }\n"
+    )
+    existing = proguard.read_text() if proguard.exists() else ""
+    if "com.rnnclip.rnndrive.MainActivity" not in existing:
+        proguard.write_text(existing + rules)
+        print("proguard-rules.pro: added RnnDrive JNI keep rules")
+    else:
+        print("proguard-rules.pro: keep rules already present")
+
     # Sanity: the injected MainActivity must be the one Rust looks up.
     main_activity = (JAVA_DIR / "MainActivity.kt").read_text()
     for needle in ("package com.rnnclip.rnndrive", "class MainActivity : TauriActivity()"):
