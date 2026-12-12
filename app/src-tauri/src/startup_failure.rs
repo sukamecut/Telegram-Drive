@@ -55,6 +55,17 @@ pub fn report(error: &str) {
     let message = describe(error, log_file.as_deref());
     eprintln!("{message}");
 
+    // On Android there is no dialog here and the process exits right after,
+    // which looks like a silent force-close. Persist the reason where
+    // MainActivity's crash dialog will show it on the next launch.
+    #[cfg(target_os = "android")]
+    {
+        let dir = crate::android_diag_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join("rnndrive-startup-failure.log"), &message);
+        crate::android_mark_startup("startup_failure::report written, exiting");
+    }
+
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         let dialog = rfd::MessageDialog::new()
