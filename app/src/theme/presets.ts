@@ -16,6 +16,9 @@ function preset(
 
 /** Built-in theme presets. Keep existing IDs and palettes stable for saved selections. */
 export const BUILTIN_THEMES: CustomTheme[] = [
+  preset('rnndrive-glass', 'RnnDrive Glass', true,
+    ['#0b1020', '#151b31', '#22d3ee', '#a78bfa', '#f4f7ff', '#a5b4d4'],
+    'rgba(103, 232, 249, 0.16)', 'rgba(167, 139, 250, 0.10)'),
   preset('default-dark', 'Default Dark', true,
     ['#101114', '#1b1c20', '#2aabee', '#63a9ff', '#f7f7f5', '#b2b3ba'],
     'rgba(255, 255, 255, 0.1)', 'rgba(255, 255, 255, 0.055)'),

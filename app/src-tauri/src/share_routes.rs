@@ -405,7 +405,7 @@ fn render_password_form(
 <html lang="{}" dir="{}">
 <head>
     <meta charset="utf-8">
-    <title>{} - Telegram Drive</title>
+    <title>{} - RnnDrive</title>
     <style>
         body {{
             background-color: #182533;

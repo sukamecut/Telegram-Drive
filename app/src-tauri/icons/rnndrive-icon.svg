@@ -1,0 +1,19 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <rect x="10" y="10" width="1004" height="1004" rx="222" stroke="white" stroke-opacity="0.18" stroke-width="6"/>
+  <g fill="white">
+    <ellipse cx="395" cy="525" rx="165" ry="165"/>
+    <ellipse cx="595" cy="445" rx="165" ry="165"/>
+    <ellipse cx="730" cy="540" rx="130" ry="140"/>
+    <rect x="230" y="500" width="630" height="200" rx="100"/>
+  </g>
+  <rect x="300" y="620" width="490" height="40" rx="20" fill="#e2e8ff"/>
+  <polygon points="560,430 430,680 545,680 480,860 700,590 580,590 660,430"
+           fill="#fde047" stroke="white" stroke-width="10" stroke-linejoin="round"/>
+</svg>

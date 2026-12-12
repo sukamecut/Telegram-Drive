@@ -344,7 +344,7 @@ impl ExportDirectory {
         crate::workspace::device_cache::ensure_free_space(&parent, required)
             .map_err(|_| "INSUFFICIENT_SPACE")?;
         let uuid = journal.id();
-        let final_dir = parent.join(format!("Telegram Drive Export {uuid}"));
+        let final_dir = parent.join(format!("RnnDrive Export {uuid}"));
         let staging = parent.join(format!(".{uuid}.exporting"));
         let builder = fs::DirBuilder::new();
         #[cfg(unix)]

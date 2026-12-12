@@ -19,7 +19,7 @@ export function BottomNavBar({ activeTab, setActiveTab, isAndroid, isTelevision 
   ] as const;
 
   return (
-    <nav aria-label={i18n.t("settings.color_primary")} className={`fixed left-4 right-4 bg-telegram-bg/85 backdrop-blur-xl border border-telegram-border/50 rounded-2xl shadow-2xl flex justify-around py-2 z-50 transition-all duration-300 md:left-[296px] ${isTelevision ? 'tv-primary-nav' : isAndroid ? 'bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]' : 'bottom-5'}`}>
+    <nav aria-label={i18n.t("settings.color_primary")} className={`fixed left-4 right-4 bg-telegram-surface/70 backdrop-blur-2xl border border-cyan-300/20 rounded-full shadow-[0_18px_50px_rgba(34,211,238,0.18)] flex justify-around py-2 z-50 transition-all duration-300 md:left-[296px] ${isTelevision ? 'tv-primary-nav' : isAndroid ? 'bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]' : 'bottom-5'}`}>
       {tabs.map(({ id, labelKey, icon: Icon }) => {
         const isActive = activeTab === id;
         return (
@@ -29,8 +29,8 @@ export function BottomNavBar({ activeTab, setActiveTab, isAndroid, isTelevision 
             onClick={() => setActiveTab(id)}
             aria-current={isActive ? 'page' : undefined}
             aria-label={t(labelKey)}
-            className={`relative flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 transition-all duration-300 ${
-              isActive ? 'text-telegram-primary scale-110' : 'text-telegram-subtext hover:text-telegram-text'
+            className={`relative flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 rounded-full px-3 transition-all duration-300 active:scale-95 ${
+              isActive ? 'text-white scale-105 bg-gradient-to-r from-cyan-500/80 to-violet-500/80 shadow-lg shadow-violet-500/30' : 'text-telegram-subtext hover:text-telegram-text'
             }`}
           >
             <Icon className="w-5 h-5" aria-hidden="true" />

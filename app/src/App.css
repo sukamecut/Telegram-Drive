@@ -12,8 +12,8 @@
    stored custom themes and incrementally migrated components keep working. */
 @theme {
   --radius-control: 0.5rem;
-  --radius-container: 0.75rem;
-  --radius-overlay: 1rem;
+  --radius-container: 1rem;
+  --radius-overlay: 1.25rem;
   --text-ui: 0.8125rem;
   --text-ui--line-height: 1.125rem;
   --text-metadata: 0.75rem;
@@ -22,28 +22,28 @@
   --text-badge--line-height: 0.875rem;
   --text-app-title: 0.9375rem;
   --text-app-title--line-height: 1.25rem;
-  --color-app-canvas: #101114;
-  --color-app-sidebar: #17181c;
-  --color-app-surface: #1b1c20;
-  --color-app-surface-raised: #222329;
-  --color-app-surface-sunken: #0c0d10;
-  --color-app-accent: #2aabee;
-  --color-app-accent-hover: #43b7f2;
-  --color-app-accent-soft: rgba(42, 171, 238, 0.14);
+  --color-app-canvas: #0b1020;
+  --color-app-sidebar: #10172b;
+  --color-app-surface: #151b31;
+  --color-app-surface-raised: #1c2440;
+  --color-app-surface-sunken: #080d1a;
+  --color-app-accent: #22d3ee;
+  --color-app-accent-hover: #67e8f9;
+  --color-app-accent-soft: rgba(34, 211, 238, 0.16);
   --color-app-accent-contrast: #07141b;
-  --color-app-text: #f7f7f5;
-  --color-app-text-secondary: #b2b3ba;
+  --color-app-text: #f4f7ff;
+  --color-app-text-secondary: #a5b4d4;
   --color-app-text-tertiary: #92959f;
   --color-app-border-subtle: rgba(255, 255, 255, 0.06);
   --color-app-border: rgba(255, 255, 255, 0.1);
   --color-app-border-strong: rgba(255, 255, 255, 0.17);
   --color-app-hover: rgba(255, 255, 255, 0.055);
-  --color-app-selected: rgba(42, 171, 238, 0.12);
+  --color-app-selected: rgba(167, 139, 250, 0.16);
   --color-app-overlay: rgba(6, 7, 10, 0.66);
   --color-app-success: #45c486;
   --color-app-warning: #e6a64c;
   --color-app-danger: #ef6a72;
-  --color-app-info: #63a9ff;
+  --color-app-info: #a78bfa;
 
   --color-telegram-bg: var(--color-app-canvas);
   --color-telegram-surface: var(--color-app-surface);
@@ -1182,4 +1182,26 @@ select:is(.app-select, .settings-select):focus-visible {
   .tv-shell [role="button"]:focus-visible {
     transform: none;
   }
+}
+
+/* RnnDrive interactive glass UI (mobile-first, safe on desktop) */
+:root:not(.light) body,
+:root:not(.light) #root {
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(34, 211, 238, 0.16), transparent 55%),
+    radial-gradient(120% 90% at 100% 100%, rgba(124, 58, 237, 0.20), transparent 55%),
+    var(--color-app-canvas);
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-standard) var(--ease-standard),
+    color var(--motion-standard) var(--ease-standard),
+    border-color var(--motion-standard) var(--ease-standard),
+    box-shadow var(--motion-standard) var(--ease-standard);
+}
+button:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+  button:active { transform: none; }
 }

@@ -43,6 +43,9 @@ import {
 } from '../../services/supporterVisibility';
 import i18n from '../../i18n';
 
+// RnnDrive: simplified mobile UI — supporter/sponsor surfaces stay hidden on the main screens.
+const RNNDRIVE_SIMPLE_UI = true;
+
 const LazyHelpCenterDialog = lazy(() => import('../desktop/dashboard/HelpCenterDialog').then((module) => ({ default: module.HelpCenterDialog })));
 const LazyMobileMediaPlayer = lazy(() => import('./MobileMediaPlayer').then((module) => ({ default: module.MobileMediaPlayer })));
 const LazyPdfViewer = lazy(() => import('../desktop/dashboard/PdfViewer').then((module) => ({ default: module.PdfViewer })));
@@ -338,7 +341,7 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
         toast.error('Set a device PIN, pattern, password, or supported biometric before enabling app lock.');
         return;
       }
-      const authenticated = await invoke<boolean>('cmd_android_authenticate', { reason: 'Authenticate to enable Telegram Drive app lock' });
+      const authenticated = await invoke<boolean>('cmd_android_authenticate', { reason: 'Authenticate to enable RnnDrive app lock' });
       if (authenticated) updateSetting('androidBiometricLock', true);
     } catch (error) {
       toast.error(`Could not enable Android app lock: ${error}`);
@@ -583,6 +586,7 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
   }, []);
 
   const showSupporterOffer = useCallback((trigger: SupporterPromptTrigger) => {
+    if (RNNDRIVE_SIMPLE_UI) return;
     if (!settingsLoaded || !settings.driveTourSeen) return;
     if (!shouldShowSupporterPrompt(supporterStatus, settings.supporterPromptLastShownAt)) return;
     if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
@@ -865,7 +869,7 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
         <div className="flex items-center gap-3">
           <img src="/logo.svg" className="w-8 h-8 drop-shadow-lg" alt={i18n.t('common.app_title')} />
           <div>
-            <h1 className={`text-base font-bold tracking-tight ${theme === 'light' ? 'text-[#1c1c1e]' : 'bg-gradient-to-r from-white to-telegram-subtext bg-clip-text text-transparent'}`}>{i18n.t("common.app_title")}</h1>
+            <h1 className={`text-base font-bold tracking-tight ${theme === 'light' ? 'text-[#1c1c1e]' : 'bg-gradient-to-r from-cyan-300 via-sky-400 to-violet-400 bg-clip-text text-transparent'}`}>{i18n.t("common.app_title")}</h1>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -1023,7 +1027,7 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
 
         {activeTab === 'settings' && (
           <div className="space-y-4">
-            {shouldOfferNewSupporterPurchase(supporterStatus) && !supporterStatus.checkout_pending && (
+            {!RNNDRIVE_SIMPLE_UI && shouldOfferNewSupporterPurchase(supporterStatus) && !supporterStatus.checkout_pending && (
               <button
                 type="button"
                 onClick={openMobileSupporter}
@@ -1255,7 +1259,7 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
             {isAndroid && (
               <section className="rounded-2xl border border-telegram-border/30 bg-telegram-hover/20 p-4" aria-labelledby="android-privacy-title">
                 <h3 id="android-privacy-title" className="mb-2 text-[10px] font-bold uppercase tracking-wide text-telegram-primary">Device privacy</h3>
-                <MobileSettingToggle checked={settings.androidBiometricLock} label="Biometric or device lock" description="Require a biometric, PIN, pattern, or device password after Telegram Drive has been in the background." onChange={() => void handleBiometricLockToggle()} />
+                <MobileSettingToggle checked={settings.androidBiometricLock} label="Biometric or device lock" description="Require a biometric, PIN, pattern, or device password after RnnDrive has been in the background." onChange={() => void handleBiometricLockToggle()} />
                 <MobileSettingToggle checked={settings.androidPrivacyScreen} label="Block screenshots & Recents previews" description="Use Android FLAG_SECURE for the app and sensitive in-app media." onChange={() => updateSetting('androidPrivacyScreen', !settings.androidPrivacyScreen)} />
                 <label className="mt-3 flex items-center justify-between gap-3 text-xs">
                   <span><span className="block font-medium text-telegram-text">Lock after backgrounding</span><span className="mt-0.5 block text-[10px] text-telegram-subtext">Applies when device lock is enabled.</span></span>
@@ -1432,9 +1436,11 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
                 <Shield className="h-3 w-3" aria-hidden="true" />
                 Privacy &amp; support
               </h3>
-              <div id="mobile-supporter-card" className="scroll-mt-24">
-                <MobileSupporterCard />
-              </div>
+              {!RNNDRIVE_SIMPLE_UI && (
+                <div id="mobile-supporter-card" className="scroll-mt-24">
+                  <MobileSupporterCard />
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -1629,6 +1635,7 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
 
       {/* Adsterra Banner (Android only) — z-[60] keeps it above the BottomNavBar (z-50).
            Positioned at bottom-[144px] to sit cleanly above the nav bar (~60px tall, at bottom-20=80px). */}
+      {!RNNDRIVE_SIMPLE_UI && (
       <div className={`fixed bottom-[144px] left-0 right-0 z-[60] ${isTelevision ? 'tv-sponsor-placement' : ''}`}>
         <AdsterraBanner
           visible={adVisible}
@@ -1636,6 +1643,7 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
           onManualDismiss={() => showSupporterOffer('ad_dismissed')}
         />
       </div>
+      )}
 
       {/* Previews Overlays (Media, PDF & Images) */}
       {playingFile && (
@@ -1694,7 +1702,7 @@ export default function MobileDashboard({ onLogout }: { onLogout?: () => void })
 
       {showHelp && <LazyFeatureBoundary><LazyHelpCenterDialog onClose={() => setShowHelp(false)} /></LazyFeatureBoundary>}
 
-      {supporterOfferTrigger && (
+      {!RNNDRIVE_SIMPLE_UI && supporterOfferTrigger && (
         <SupporterOfferDialog
           trigger={supporterOfferTrigger}
           presentation={isTelevision ? 'tv-dialog' : 'bottom-sheet'}
