@@ -34,6 +34,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.view.WindowManager
+import androidx.annotation.Keep
 import androidx.activity.enableEdgeToEdge
 import java.io.File
 import java.lang.ref.WeakReference
@@ -47,6 +48,7 @@ import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONArray
 import org.json.JSONObject
 
+@Keep
 class MainActivity : TauriActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
