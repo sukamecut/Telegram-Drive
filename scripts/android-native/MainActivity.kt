@@ -14,6 +14,11 @@ package com.rnnclip.rnndrive
 // is wrapped in try/catch and returns a safe default on failure.
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.ScrollView
+import android.widget.TextView
 import android.app.KeyguardManager
 import android.content.ContentValues
 import android.content.Context
@@ -57,9 +62,126 @@ class MainActivity : TauriActivity() {
         // static methods during setup.
         appContext = applicationContext
         activityRef = WeakReference(this)
+        installCrashDiagnostics()
+        markStartup("onCreate: start")
         handleShareIntent(intent)
-        enableEdgeToEdge()
+        try {
+            enableEdgeToEdge()
+        } catch (_: Throwable) {
+        }
+        markStartup("onCreate: before super.onCreate (Rust/WebView startup)")
         super.onCreate(savedInstanceState)
+        markStartup("onCreate: after super.onCreate")
+        showPreviousCrashIfAny()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        markStartup("onResume")
+    }
+
+    // ---------- crash diagnostics ----------
+    // Writes markers + stacktraces to getExternalFilesDir(null) so they
+    // survive a force-close and can be shown on the next launch.
+
+    private fun diagDir(): File? = try {
+        getExternalFilesDir(null) ?: filesDir
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun markStartup(step: String) {
+        try {
+            val dir = diagDir() ?: return
+            File(dir, "rnndrive-startup.log").appendText(
+                "${System.currentTimeMillis()} $step\n"
+            )
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun installCrashDiagnostics() {
+        try {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                try {
+                    val dir = diagDir()
+                    if (dir != null) {
+                        val markers = try {
+                            File(dir, "rnndrive-startup.log").readText()
+                                .lines().takeLast(30).joinToString("\n")
+                        } catch (_: Throwable) {
+                            "(no markers)"
+                        }
+                        File(dir, "rnndrive-crash.log").writeText(
+                            "RnnDrive crash ${java.util.Date()}\n" +
+                                "Thread: ${thread.name}\n\n" +
+                                android.util.Log.getStackTraceString(error) +
+                                "\n--- startup markers ---\n" + markers + "\n"
+                        )
+                    }
+                } catch (_: Throwable) {
+                }
+                if (previous != null) {
+                    previous.uncaughtException(thread, error)
+                } else {
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun showPreviousCrashIfAny() {
+        try {
+            val dir = diagDir() ?: return
+            val names = listOf(
+                "rnndrive-crash.log",
+                "rnndrive-rust-panic.log",
+                "rnndrive-startup-failure.log",
+            )
+            val found = names.map { File(dir, it) }.filter { it.exists() && it.length() > 0 }
+            if (found.isEmpty()) return
+            val body = found.joinToString("\n\n") { file ->
+                "===== ${file.name} =====\n" +
+                    try {
+                        file.readText().take(12000)
+                    } catch (_: Throwable) {
+                        "(unreadable)"
+                    }
+            }
+            window.decorView.postDelayed({
+                try {
+                    val textView = TextView(this).apply {
+                        text = body
+                        setTextIsSelectable(true)
+                        textSize = 12f
+                        setPadding(48, 32, 48, 32)
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("RnnDrive crash log")
+                        .setView(ScrollView(this).apply { addView(textView) })
+                        .setPositiveButton("Salin log") { _, _ ->
+                            try {
+                                val clipboard =
+                                    getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(
+                                    ClipData.newPlainText("RnnDrive crash log", body)
+                                )
+                            } catch (_: Throwable) {
+                            }
+                        }
+                        .setNeutralButton("Hapus log") { _, _ ->
+                            found.forEach { try { it.delete() } catch (_: Throwable) {} }
+                            try { File(dir, "rnndrive-startup.log").delete() } catch (_: Throwable) {}
+                        }
+                        .setNegativeButton("Tutup", null)
+                        .show()
+                } catch (_: Throwable) {
+                }
+            }, 800)
+        } catch (_: Throwable) {
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
