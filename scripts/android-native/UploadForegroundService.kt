@@ -16,8 +16,10 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import androidx.annotation.Keep
 import androidx.core.app.NotificationCompat
 
+@Keep
 class UploadForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
