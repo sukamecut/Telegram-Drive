@@ -981,8 +981,64 @@ pub(crate) fn application_context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
 }
 
+
+/// RnnDrive crash diagnostics: on Android, write Rust panics and startup
+/// markers to the app external files dir, where MainActivity can show them
+/// on the next launch after a force-close.
+#[cfg(target_os = "android")]
+pub(crate) fn android_diag_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(
+        "/storage/emulated/0/Android/data/com.rnnclip.rnndrive/files",
+    )
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn android_mark_startup(step: &str) {
+    use std::io::Write;
+    let dir = android_diag_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("rnndrive-startup.log"))
+    {
+        let _ = writeln!(file, "rust: {step}");
+    }
+}
+
+#[cfg(target_os = "android")]
+fn install_android_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let dir = android_diag_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "unknown".to_string());
+        let payload = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "(non-string panic payload)".to_string());
+        let _ = std::fs::write(
+            dir.join("rnndrive-rust-panic.log"),
+            format!(
+                "RnnDrive Rust panic\nLocation: {location}\nPayload: {payload}\nInfo: {info}\n"
+            ),
+        );
+        previous(info);
+    }));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "android")]
+    {
+        install_android_panic_hook();
+        android_mark_startup("run() entered");
+    }
     let mut context = application_context();
     if let Err(error) = startup_smoke::configure(&mut context) {
         eprintln!("Packaged startup smoke refused: {error}");
@@ -1042,6 +1098,8 @@ pub fn run() {
 
     let app = builder
         .setup(move |app| {
+            #[cfg(target_os = "android")]
+            android_mark_startup("setup hook entered");
             startup_smoke::validate_profile(app.handle())?;
             app.manage(file_export::ExportJobs::default());
             // Attach the log file first so every later setup failure is
@@ -1120,12 +1178,16 @@ pub fn run() {
                                 // 2. Cache ClassLoader and MainActivity class references
                                 //    Using the same JNI env avoids the race condition where
                                 //    ndk_context::android_context() was called before init completed.
-                                if let Ok(class_loader_val) = env.call_method(
+                                let class_loader_result = env.call_method(
                                     &context,
                                     "getClassLoader",
                                     "()Ljava/lang/ClassLoader;",
                                     &[],
-                                ) {
+                                );
+                                if class_loader_result.is_err() {
+                                    let _ = env.exception_clear();
+                                }
+                                if let Ok(class_loader_val) = class_loader_result {
                                     if let Ok(class_loader_obj) = class_loader_val.l() {
                                         if let Ok(class_loader_global) = env.new_global_ref(&class_loader_obj) {
                                             let _ = crate::jni_cache::set_class_loader(class_loader_global);
@@ -1139,12 +1201,17 @@ pub fn run() {
                                             }
                                         };
                                         if let Some(class_name_jstr) = class_name_jstr {
-                                            if let Ok(main_class_obj_val) = env.call_method(
+                                            let load_class_result = env.call_method(
                                                 &class_loader_obj,
                                                 "loadClass",
                                                 "(Ljava/lang/String;)Ljava/lang/Class;",
                                                 &[jni::objects::JValue::from(&class_name_jstr)],
-                                            ) {
+                                            );
+                                            if load_class_result.is_err() {
+                                                log::error!("JNI: loadClass MainActivity failed");
+                                                let _ = env.exception_clear();
+                                            }
+                                            if let Ok(main_class_obj_val) = load_class_result {
                                                 if let Ok(main_class_obj) = main_class_obj_val.l() {
                                                     if let Ok(main_class_global) = env.new_global_ref(main_class_obj) {
                                                         let _ = crate::jni_cache::set_main_activity_class(main_class_global);
