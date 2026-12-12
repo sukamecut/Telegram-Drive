@@ -1,0 +1,149 @@
+name: RnnDrive Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build signed arm64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; missing=1; fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v4
+        with:
+          ref: rnndrive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages and NDK
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Generate RnnDrive icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/generate-rnndrive-icons.py
+
+      - name: Initialize Android project
+        working-directory: app
+        run: |
+          if [ ! -d src-tauri/gen/android ]; then
+            npm run tauri -- android init
+          fi
+
+      - name: Configure release signing from secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ANDROID_DIR=app/src-tauri/gen/android
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_DIR/rnndrive-keystore.p12"
+          cat > "$ANDROID_DIR/keystore.properties" <<PROPS
+          storeFile=rnndrive-keystore.p12
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          PROPS
+          python3 - <<'PY'
+          import pathlib, re, sys
+          gradle = pathlib.Path('app/src-tauri/gen/android/app/build.gradle.kts')
+          text = gradle.read_text()
+          if 'keystore.properties' not in text:
+              header = '''import java.io.FileInputStream
+          import java.util.Properties
+
+          val keystorePropertiesFile = rootProject.file("keystore.properties")
+          val keystoreProperties = Properties()
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+
+          '''
+              text = header + text
+              signing = '''
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+          '''
+              if 'signingConfigs' in text:
+                  print('signingConfigs already present without keystore.properties; inspect build.gradle.kts', file=sys.stderr)
+                  sys.exit(1)
+              text, n = re.subn(r'(\n\s*buildTypes\s*\{)', signing + r'\1', text, count=1)
+              if n == 0:
+                  print('buildTypes block not found in build.gradle.kts', file=sys.stderr)
+                  sys.exit(1)
+              text, n = re.subn(r'(getByName\("release"\)\s*\{)', r'\1\n            signingConfig = signingConfigs.getByName("release")', text, count=1)
+              if n == 0:
+                  text, n = re.subn(r'(\brelease\s*\{)', r'\1\n            signingConfig = signingConfigs.getByName("release")', text, count=1)
+              if n == 0:
+                  print('release build type not found in build.gradle.kts', file=sys.stderr)
+                  sys.exit(1)
+              gradle.write_text(text)
+          print('signing configured')
+          PY
+
+      - name: Build signed arm64 APK
+        working-directory: app
+        run: npm run tauri -- android build --apk --target aarch64
+
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist-apk
+          find app/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -exec cp -v {} dist-apk/ \;
+          ls -lh dist-apk
+          test -n "$(ls dist-apk/*.apk 2>/dev/null)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rnndrive-android-arm64-apk
+          path: dist-apk/*.apk
+          if-no-files-found: error
